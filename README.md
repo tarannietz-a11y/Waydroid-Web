@@ -35,7 +35,7 @@ Benötigt werden:
 - eine Wayland-Sitzung mit einem verfügbaren virtuellen Monitor (im bisherigen Setup heißt dieser `NOOP-Waydroid`),
 - WayVNC,
 - websockify,
-- `wlr-randr` und `wtype` für die virtuelle Monitorsteuerung,
+- `wlr-randr`, `wtype` und `wlrctl` für die virtuelle Monitor- und Fenstersteuerung,
 - noVNC mit Dateien unter `/usr/share/novnc`,
 - Python 3.13 oder neuer,
 - [uv](https://docs.astral.sh/uv/),
@@ -60,7 +60,7 @@ Falls das Projekt bereits lokal vorhanden ist, genügt es, im Projektverzeichnis
 Für den automatisierten Start wird zusätzlich `wtype` benötigt:
 
 ```bash
-sudo apt install wtype
+sudo apt install wtype wlrctl
 ```
 
 Das Skript muss innerhalb der angemeldeten labwc-Sitzung gestartet werden:
@@ -76,6 +76,7 @@ Beim ersten Start ergänzt das Skript vier eigene Tastenkombinationen in
 | --- | --- |
 | Super + Shift + F12 | Virtuellen Monitor `NOOP-Waydroid` erstellen |
 | Super + Shift + F11 | Virtuellen Monitor fokussieren |
+| Super + Shift + F8 | Aktives Fenster immer im Vordergrund halten |
 | Super + Shift + F9 | Zurück zu `HDMI-A-1` wechseln |
 | Super + Shift + F10 | Virtuellen Monitor entfernen |
 
