@@ -59,6 +59,14 @@ main {
     border-radius: 10px;
 }
 
+/* Im Hochformat das native 9:16-Seitenverhältnis beibehalten. */
+@media (orientation: portrait) {
+    #viewer-shell {
+        width: min(100%, calc((100dvh - 98px) * 9 / 16));
+        aspect-ratio: 9 / 16;
+    }
+}
+
 #screen {
     position: absolute;
     inset: 0;
