@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<title>Waydroid Web</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #101218;
+    color: #f1f3f5;
+    font-family: system-ui, sans-serif;
+}
+
+body {
+    display: grid;
+    grid-template-rows: 56px 1fr 26px;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: #1b1e27;
+}
+
+header strong {
+    font-size: 17px;
+}
+
+header small {
+    color: #aab0bd;
+}
+
+main {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding: 8px;
+}
+
+#viewer-shell {
+    position: relative;
+    width: min(100%, calc(177.78dvh - 146px));
+    aspect-ratio: 16 / 9;
+    background: #000;
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+#screen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+#screen canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+
+#touch-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: transparent;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: default;
+}
+
+footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: #aab0bd;
+    font-size: 12px;
+}
+
+button {
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 12px;
+    background: #343a46;
+    color: white;
+    font: inherit;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <strong>Waydroid Web</strong>
+        <small> · Raspberry Pi 5</small>
+    </div>
+
+    <button id="fullscreen">Vollbild</button>
+</header>
+
+<main>
+    <div id="viewer-shell">
+        <div id="screen"></div>
+        <div id="touch-layer"></div>
+    </div>
+</main>
+
+<footer>
+    <span id="vnc-status">Bild: Verbinde ...</span>
+    <span id="touch-status">Touch: Verbinde ...</span>
+    <span id="last-touch">Bereit</span>
+</footer>
+
+<script type="module">
+
+import RFB from "/novnc/core/rfb.js";
+
+const viewer = document.getElementById("viewer-shell");
+const screen = document.getElementById("screen");
+const touchLayer = document.getElementById("touch-layer");
+
+const vncStatus = document.getElementById("vnc-status");
+const touchStatus = document.getElementById("touch-status");
+const lastTouch = document.getElementById("last-touch");
+
+
+// =======================================
+// BILDÜBERTRAGUNG
+// =======================================
+
+const scheme = location.protocol === "https:" ? "wss" : "ws";
+
+const rfb = new RFB(
+    screen,
+    `${scheme}://${location.hostname}:6080/websockify`
+);
+
+rfb.viewOnly = true;
+rfb.scaleViewport = true;
+rfb.resizeSession = false;
+rfb.focusOnClick = false;
+
+rfb.addEventListener("connect", () => {
+    vncStatus.textContent = "Bild: Verbunden";
+});
+
+rfb.addEventListener("disconnect", () => {
+    vncStatus.textContent = "Bild: Getrennt";
+});
+
+rfb.addEventListener("credentialsrequired", () => {
+    vncStatus.textContent = "Bild: Passwort erforderlich";
+});
+
+
+// =======================================
+// TOUCH-WEBSOCKET
+// =======================================
+
+let touchSocket = null;
+
+const hasTouchInput =
+    navigator.maxTouchPoints > 0 ||
+    window.matchMedia("(pointer: coarse)").matches;
+
+if (hasTouchInput) {
+    touchSocket = new WebSocket(
+        `${scheme}://${location.host}/ws/touch`
+    );
+
+    touchSocket.addEventListener("open", () => {
+        touchStatus.textContent = "Touch: Verbunden";
+    });
+
+    touchSocket.addEventListener("close", () => {
+        touchStatus.textContent = "Touch: Getrennt";
+    });
+
+    touchSocket.addEventListener("error", () => {
+        touchStatus.textContent = "Touch: Fehler";
+    });
+
+    touchSocket.addEventListener("message", event => {
+        const data = JSON.parse(event.data);
+
+        if (data.status === "max_fingers_reached") {
+            lastTouch.textContent = "Maximal 5 Finger";
+        }
+    });
+} else {
+    touchStatus.textContent = "Touch: Kein Touchgerät";
+}
+
+
+// =======================================
+// KOORDINATENUMRECHNUNG
+// =======================================
+
+function getCoordinates(event) {
+
+    const rect = viewer.getBoundingClientRect();
+
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+
+    return {
+        x: Math.max(0, Math.min(1, x)),
+        y: Math.max(0, Math.min(1, y))
+    };
+}
+
+
+function sendTouch(type, event) {
+
+    if (!touchSocket || touchSocket.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    const pos = getCoordinates(event);
+
+    touchSocket.send(JSON.stringify({
+        type: type,
+        id: String(event.pointerId),
+        x: pos.x,
+        y: pos.y
+    }));
+
+    lastTouch.textContent =
+        `${type}: ${Math.round(pos.x * 1920)}, ${Math.round(pos.y * 1080)}`;
+}
+
+
+// =======================================
+// POINTER EVENTS
+// =======================================
+
+const activePointers = new Set();
+
+touchLayer.addEventListener("pointerdown", event => {
+
+    event.preventDefault();
+
+    if (activePointers.size >= 5) {
+        return;
+    }
+
+    activePointers.add(event.pointerId);
+
+    touchLayer.setPointerCapture(event.pointerId);
+
+    sendTouch("down", event);
+});
+
+
+touchLayer.addEventListener("pointermove", event => {
+
+    if (!activePointers.has(event.pointerId)) {
+        return;
+    }
+
+    event.preventDefault();
+    sendTouch("move", event);
+});
+
+
+function releasePointer(event, type) {
+
+    if (!activePointers.has(event.pointerId)) {
+        return;
+    }
+
+    event.preventDefault();
+
+    sendTouch(type, event);
+
+    activePointers.delete(event.pointerId);
+}
+
+
+touchLayer.addEventListener("pointerup", event => {
+    releasePointer(event, "up");
+});
+
+touchLayer.addEventListener("pointercancel", event => {
+    releasePointer(event, "cancel");
+});
+
+
+// =======================================
+// VOLLBILD
+// =======================================
+
+document.getElementById("fullscreen").addEventListener("click", async () => {
+
+    try {
+        if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+        } else {
+            await document.exitFullscreen();
+        }
+    } catch (error) {
+        console.error("Fullscreen:", error);
+    }
+});
+
+</script>
+
+</body>
+</html>
