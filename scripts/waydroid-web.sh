@@ -103,14 +103,15 @@ prepare_virtual_display() {
   }
   command -v python3 >/dev/null || { echo "FEHLER: python3 fehlt." >&2; return 1; }
 
-  if ! pgrep -u "$USER" -x labwc >/dev/null 2>&1; then
+  if ! pgrep -u "$(id -u)" -x labwc >/dev/null 2>&1; then
     echo "FEHLER: Keine laufende labwc-Sitzung gefunden." >&2
     echo "Bitte dieses Skript innerhalb der grafischen labwc-Sitzung starten." >&2
     return 1
   fi
 
   echo "Richte labwc-Tastenkombinationen ein ..."
-  bash "$ROOT_DIR/scripts/configure-labwc-waydroid.sh"
+  WAYDROID_WEB_OUTPUT="$VNC_DISPLAY" WAYDROID_WEB_RETURN_OUTPUT="$RETURN_OUTPUT" \
+    bash "$ROOT_DIR/scripts/configure-labwc-waydroid.sh"
 
   if ! output_exists; then
     echo "Erzeuge virtuellen Monitor $VNC_DISPLAY ..."
@@ -178,7 +179,8 @@ start_waydroid() {
 
   echo "Öffne Waydroid im Vollbild ..."
   nohup waydroid show-full-ui >>"$LOG_DIR/waydroid-ui.log" 2>&1 < /dev/null &
-  sleep 2
+  # Give Waydroid time to map its fullscreen surface before restoring focus.
+  sleep 5
 
   # Put the physical desktop output back under the pointer after Waydroid
   # has been opened on the virtual output.
