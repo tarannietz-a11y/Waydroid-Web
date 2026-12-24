@@ -90,6 +90,36 @@ http://<IP-DES-LINUX-RECHNERS>:8000
 
 Beispiel im lokalen Netzwerk: `http://192.168.178.41:8000`.
 
+## labwc Touch Fix (optional, Raspberry Pi / LightDM)
+
+labwc 0.20.2 verschiebt bei nativen Touch-Eingaben den globalen Mauszeiger an die Touch-Position. Das Skript `scripts/build-labwc-touchfix.sh` baut eine angepasste labwc-Version, bei der nur diese beiden Cursor-Verschiebungen entfernt sind. Die eigentliche Touch-Weitergabe bleibt bestehen; labwc's Fallback zur Maus-Emulation für Oberflächen ohne native Touch-Unterstützung bleibt unverändert.
+
+Auf Debian/Raspberry Pi OS werden dafür unter anderem die folgenden Pakete benötigt:
+
+```bash
+sudo apt install build-essential git meson ninja-build pkg-config \
+  libwlroots-0.20-dev libsfdo-dev libxcb-ewmh-dev \
+  libxcb-icccm4-dev libinput-dev
+```
+
+Danach aus dem Waydroid-Web-Repository ausführen:
+
+```bash
+./scripts/build-labwc-touchfix.sh
+```
+
+Das Skript lädt den offiziellen labwc-Tag `0.20.2` nach `~/src/labwc-touchfix`, wendet den Patch reproduzierbar an, kompiliert mit standardmäßig zwei parallelen Jobs und installiert nach `~/.local/bin`. Es ersetzt **nicht** `/usr/bin/labwc` und startet oder beendet keine laufende Sitzung.
+
+Um zusätzlich einen eigenen Eintrag für den LightDM-Anmeldebildschirm unter `/usr/share/wayland-sessions/labwc-touchfix.desktop` anzulegen, kann das Skript mit `--register-session` ausgeführt werden:
+
+```bash
+./scripts/build-labwc-touchfix.sh --register-session
+```
+
+Dafür wird `sudo` benötigt. Beim nächsten Anmelden kann dann **labwc (Touch Fix)** als separate Sitzung ausgewählt werden. Die normale labwc-Sitzung bleibt erhalten. Das Abmelden beendet allerdings die aktuelle grafische Sitzung und damit gegebenenfalls auch darin gestartete Programme.
+
+Optionale Variablen: `LABWC_JOBS=2` legt die Anzahl der Build-Jobs fest; `LABWC_SRC_DIR` ändert den Quellcode-Pfad.
+
 ## Konfiguration und aktueller Stand
 
 Die grundlegenden Anzeigeparameter sind derzeit in `main.py` fest eingetragen:
@@ -112,13 +142,15 @@ Nur in einem vertrauenswürdigen Netzwerk verwenden. Die Ports nicht ungeschütz
 
 ```text
 Waydroid-Web/
-├── main.py             # FastAPI-Server und virtuelles Touch-Gerät
-├── pyproject.toml      # Python-Projekt und Abhängigkeiten
-├── uv.lock             # Gesperrte Abhängigkeitsversionen
+├── scripts/
+│   └── build-labwc-touchfix.sh  # Baut und installiert labwc mit Touch-Fix
+├── main.py                      # FastAPI-Server und virtuelles Touch-Gerät
+├── pyproject.toml               # Python-Projekt und Abhängigkeiten
+├── uv.lock                      # Gesperrte Abhängigkeitsversionen
 ├── web/
-│   └── index.html      # Browseroberfläche, noVNC und Touch-Events
-├── touch_probe.py      # Touch-Eingabe-Test
-└── touch_test.py       # Touch-Eingabe-Test
+│   └── index.html               # Browseroberfläche, noVNC und Touch-Events
+├── touch_probe.py               # Touch-Eingabe-Test
+└── touch_test.py                # Touch-Eingabe-Test
 ```
 
 ## Entwicklung
