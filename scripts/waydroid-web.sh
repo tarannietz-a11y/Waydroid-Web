@@ -95,7 +95,7 @@ press_labwc_shortcut() {
   wtype -M logo -M shift -k "$key" -m shift -m logo
 }
 
-prepare_virtual_display() {
+configure_labwc() {
   command -v wlr-randr >/dev/null || { echo "FEHLER: wlr-randr fehlt." >&2; return 1; }
   command -v wtype >/dev/null || {
     echo "FEHLER: wtype fehlt. Installiere es mit: sudo apt install wtype" >&2
@@ -116,19 +116,26 @@ prepare_virtual_display() {
   echo "Richte labwc-Tastenkombinationen ein ..."
   WAYDROID_WEB_OUTPUT="$VNC_DISPLAY" WAYDROID_WEB_RETURN_OUTPUT="$RETURN_OUTPUT" \
     bash "$ROOT_DIR/scripts/configure-labwc-waydroid.sh"
+}
 
+prepare_virtual_display() {
+  # Call only after Waydroid's session has been started. On this setup the
+  # NOOP-Waydroid output may not be exposed until the Waydroid session exists.
   if ! output_exists; then
     echo "Erzeuge virtuellen Monitor $VNC_DISPLAY ..."
     press_labwc_shortcut F12
-    for _ in {1..50}; do
+    for _ in {1..100}; do
       output_exists && break
       sleep 0.1
     done
   fi
 
   if ! output_exists; then
-    echo "FEHLER: labwc hat $VNC_DISPLAY nicht angelegt." >&2
-    echo "Prüfe die labwc-Konfiguration und die Tastenkombination Super+Shift+F12." >&2
+    echo "FEHLER: Virtueller Monitor $VNC_DISPLAY ist nicht verfügbar." >&2
+    echo "Waydroid-Status:" >&2
+    waydroid status >&2 || true
+    echo "Verfügbare Ausgänge:" >&2
+    wlr-randr >&2 || true
     return 1
   fi
 
@@ -174,18 +181,19 @@ start_waydroid() {
     done
     if (( ! ready )); then
       echo "FEHLER: Waydroid-Sitzung wurde nicht bereit. Log: $LOG_DIR/waydroid-session.log" >&2
-      printf '%s\n' "$status" >&2
+      printf '%s\\n' "$status" >&2
       return 1
     fi
   else
     echo "Waydroid-Sitzung läuft bereits."
   fi
+}
 
+start_waydroid_ui() {
   echo "Öffne Waydroid auf dem fokussierten virtuellen Monitor ..."
   nohup waydroid show-full-ui >>"$LOG_DIR/waydroid-ui.log" 2>&1 < /dev/null &
 
-  # Wait for the newly opened toplevel, then ask the compositor to set it
-  # fullscreen (idempotent) and put the focused Waydroid window above others.
+  # Wait for the Waydroid toplevel to appear before applying window states.
   local window_ready=0
   for _ in {1..60}; do
     if wlrctl toplevel find state:active >/dev/null 2>&1; then
@@ -205,11 +213,24 @@ start_waydroid() {
   press_labwc_shortcut F8
   sleep 0.5
 
-  # Put the physical desktop output back under the pointer after Waydroid
-  # has been opened and raised on the virtual output.
   if wlr-randr 2>/dev/null | grep -Eq "^$RETURN_OUTPUT([[:space:]]|$)"; then
     press_labwc_shortcut F9
   fi
+}
+
+wait_for_vnc_output() {
+  echo "Warte auf Waydroid-Ausgabe $VNC_DISPLAY ..."
+  for _ in {1..100}; do
+    output_exists && return 0
+    sleep 0.1
+  done
+
+  echo "FEHLER: $VNC_DISPLAY ist nicht vorhanden. WayVNC wird nicht gestartet." >&2
+  echo "Waydroid-Status:" >&2
+  waydroid status >&2 || true
+  echo "Verfügbare Ausgänge:" >&2
+  wlr-randr >&2 || true
+  return 1
 }
 
 start_services() {
@@ -217,6 +238,7 @@ start_services() {
   command -v wayvnc >/dev/null || { echo "wayvnc fehlt." >&2; return 1; }
   command -v websockify >/dev/null || { echo "websockify fehlt." >&2; return 1; }
   command -v uv >/dev/null || { echo "uv fehlt." >&2; return 1; }
+  wait_for_vnc_output
 
   start_service wayvnc wayvnc -v -o "$VNC_DISPLAY" "$VNC_ADDRESS" "$VNC_PORT"
   start_service websockify websockify --verbose "$WEBSOCKIFY_PORT" "$VNC_ADDRESS:$VNC_PORT"
@@ -228,8 +250,11 @@ start_services() {
 }
 
 start_all() {
-  prepare_virtual_display
+  configure_labwc
   start_waydroid
+  prepare_virtual_display
+  start_waydroid_ui
+  wait_for_vnc_output
   start_services
 }
 
