@@ -89,16 +89,15 @@ path.write_text(content, encoding="utf-8")
 print(f"labwc-Tastenkombinationen eingetragen: {path}")
 PY
 
-if [[ -n "${LABWC_PID:-}" ]] && kill -0 "$LABWC_PID" 2>/dev/null; then
-    kill -HUP "$LABWC_PID"
-elif command -v labwc >/dev/null 2>&1; then
-    labwc --reconfigure
-elif [[ -x "$HOME/.local/bin/labwc" ]]; then
-    "$HOME/.local/bin/labwc" --reconfigure
-else
-    echo "FEHLER: labwc zum Neuladen der Konfiguration nicht gefunden." >&2
+labwc_pid="${LABWC_PID:-}"
+if [[ -z "$labwc_pid" ]]; then
+    labwc_pid="$(pgrep -n -u "$UID" -x labwc || true)"
+fi
+if [[ -z "$labwc_pid" ]] || ! kill -0 "$labwc_pid" 2>/dev/null; then
+    echo "FEHLER: Keine laufende labwc-Instanz zum Neuladen gefunden." >&2
     exit 1
 fi
+kill -HUP "$labwc_pid"
 
 sleep 0.5
 echo "labwc-Konfiguration neu geladen."
