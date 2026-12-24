@@ -101,6 +101,10 @@ prepare_virtual_display() {
     echo "FEHLER: wtype fehlt. Installiere es mit: sudo apt install wtype" >&2
     return 1
   }
+  command -v wlrctl >/dev/null || {
+    echo "FEHLER: wlrctl fehlt. Installiere es mit: sudo apt install wlrctl" >&2
+    return 1
+  }
   command -v python3 >/dev/null || { echo "FEHLER: python3 fehlt." >&2; return 1; }
 
   if ! pgrep -u "$(id -u)" -x labwc >/dev/null 2>&1; then
@@ -177,13 +181,32 @@ start_waydroid() {
     echo "Waydroid-Sitzung läuft bereits."
   fi
 
-  echo "Öffne Waydroid im Vollbild ..."
+  echo "Öffne Waydroid auf dem fokussierten virtuellen Monitor ..."
   nohup waydroid show-full-ui >>"$LOG_DIR/waydroid-ui.log" 2>&1 < /dev/null &
-  # Give Waydroid time to map its fullscreen surface before restoring focus.
-  sleep 5
+
+  # Wait for the newly opened toplevel, then ask the compositor to set it
+  # fullscreen (idempotent) and put the focused Waydroid window above others.
+  local window_ready=0
+  for _ in {1..60}; do
+    if wlrctl toplevel find state:active >/dev/null 2>&1; then
+      window_ready=1
+      break
+    fi
+    sleep 0.25
+  done
+  if (( ! window_ready )); then
+    echo "FEHLER: Kein aktives Wayland-Fenster nach dem Waydroid-Start gefunden." >&2
+    echo "Waydroid-UI-Log: $LOG_DIR/waydroid-ui.log" >&2
+    return 1
+  fi
+
+  wlrctl toplevel fullscreen state:active
+  sleep 0.5
+  press_labwc_shortcut F8
+  sleep 0.5
 
   # Put the physical desktop output back under the pointer after Waydroid
-  # has been opened on the virtual output.
+  # has been opened and raised on the virtual output.
   if wlr-randr 2>/dev/null | grep -Eq "^$RETURN_OUTPUT([[:space:]]|$)"; then
     press_labwc_shortcut F9
   fi
