@@ -133,10 +133,16 @@ MESON_OPTIONS=(
     -Dtest=disabled
 )
 
-if [[ -f "$BUILD_DIR/meson-private/coredata.dat" ]]; then
-    meson setup --reconfigure "$BUILD_DIR" "${MESON_OPTIONS[@]}"
+if [[ -f "$BUILD_DIR/build.ninja" ]]; then
+    # Reuse an existing build (for example one configured manually before
+    # this script was added). Use meson configure to update options safely.
+    meson configure "$BUILD_DIR" "${MESON_OPTIONS[@]}"
+elif [[ -d "$BUILD_DIR" ]] && [[ -n "$(find "$BUILD_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+    die "Das Build-Verzeichnis existiert, enthält aber kein build.ninja: $BUILD_DIR. Bitte erst manuell prüfen."
 else
-    meson setup "$BUILD_DIR" "${MESON_OPTIONS[@]}"
+    # Pass the source directory explicitly; the script may be run from the
+    # Waydroid-Web repository rather than from the labwc source directory.
+    meson setup "$BUILD_DIR" "$SOURCE_DIR" "${MESON_OPTIONS[@]}"
 fi
 
 meson compile -C "$BUILD_DIR" -j "$JOBS"
