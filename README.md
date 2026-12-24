@@ -80,10 +80,18 @@ Beim ersten Start ergänzt das Skript vier eigene Tastenkombinationen in
 | Super + Shift + F9 | Zurück zu `HDMI-A-1` wechseln |
 | Super + Shift + F10 | Virtuellen Monitor entfernen |
 
-Danach konfiguriert das Skript den virtuellen Monitor standardmäßig auf
-`1920 × 1080` bei `2560,0`, startet bei Bedarf den Waydroid-Container
-und die Waydroid-Sitzung, öffnet die Vollbildoberfläche und startet
-WayVNC, websockify und FastAPI.
+Danach richtet das Skript die labwc-Tastenkombinationen ein und startet
+zuerst den Waydroid-Container sowie die Waydroid-Sitzung. Erst danach wird
+der virtuelle Monitor erkannt bzw. angelegt und standardmäßig auf
+`1920 × 1080` bei `2560,0` konfiguriert. Anschließend öffnet das Skript
+die Waydroid-Oberfläche, setzt sie auf Vollbild und immer in den Vordergrund
+und startet erst dann WayVNC, websockify und FastAPI.
+
+Vor dem Start von WayVNC prüft das Skript ausdrücklich, ob
+`NOOP-Waydroid` vorhanden ist. Fehlt der Ausgang, wird WayVNC nicht gestartet;
+stattdessen zeigt das Skript den Waydroid-Status und die verfügbaren
+Wayland-Ausgänge zur Fehlersuche an. `start-services` startet absichtlich
+nur die drei Webdienste und setzt voraus, dass der Monitor bereits existiert.
 
 Der erste Start des Waydroid-Containers kann eine sudo-Abfrage auslösen.
 Die Weboberfläche ist anschließend unter folgender Adresse erreichbar:
