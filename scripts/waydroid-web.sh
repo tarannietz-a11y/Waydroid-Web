@@ -110,7 +110,7 @@ prepare_virtual_display() {
   fi
 
   echo "Richte labwc-Tastenkombinationen ein ..."
-  "$ROOT_DIR/scripts/configure-labwc-waydroid.sh"
+  bash "$ROOT_DIR/scripts/configure-labwc-waydroid.sh"
 
   if ! output_exists; then
     echo "Erzeuge virtuellen Monitor $VNC_DISPLAY ..."
