@@ -36,32 +36,54 @@ else:
         '</labwc_config>\n'
     )
 
-if begin in content and end in content:
-    print(f"labwc-Tastenkombinationen bereits eingerichtet: {path}")
-    raise SystemExit(0)
+has_begin = begin in content
+has_end = end in content
+if has_begin != has_end:
+    raise SystemExit(
+        f"Abbruch: Unvollständiger Waydroid-Web-Block in {path}. "
+        "Bitte die Konfigurationsdatei prüfen."
+    )
+
+if has_begin:
+    start = content.index(begin)
+    finish = content.index(end, start) + len(end)
+    if finish < len(content) and content[finish:finish + 1] == "\n":
+        finish += 1
+    content = content[:start] + content[finish:]
 
 bindings = [
-    ("W-S-F12", "VirtualOutputAdd", f'output_name="{virtual_output}"'),
-    ("W-S-F11", "FocusOutput", f'output="{virtual_output}"'),
-    ("W-S-F9", "FocusOutput", f'output="{return_output}"'),
-    ("W-S-F10", "VirtualOutputRemove", f'output_name="{virtual_output}"'),
+    ("W-S-F12", [
+        ("VirtualOutputAdd", f'output_name="{virtual_output}"'),
+    ]),
+    ("W-S-F11", [
+        ("FocusOutput", f'output="{virtual_output}"'),
+    ]),
+    ("W-S-F8", [
+        ("ToggleAlwaysOnTop", ""),
+    ]),
+    ("W-S-F9", [
+        ("FocusOutput", f'output="{return_output}"'),
+    ]),
+    ("W-S-F10", [
+        ("VirtualOutputRemove", f'output_name="{virtual_output}"'),
+    ]),
 ]
 
-for key, _, _ in bindings:
+for key, _ in bindings:
     pattern = r'<keybind\b[^>]*\bkey\s*=\s*["\']' + re.escape(key) + r'["\']'
     if re.search(pattern, content, re.IGNORECASE):
         raise SystemExit(
-            f"Abbruch: {key} ist in {path} bereits belegt. "
-            "Bitte den Konflikt zuerst manuell prüfen."
+            f"Abbruch: {key} ist außerhalb des Waydroid-Web-Blocks in "
+            f"{path} bereits belegt. Bitte den Konflikt zuerst prüfen."
         )
 
 block = [begin]
-for key, action, attribute in bindings:
-    block.extend([
-        f'  <keybind key="{key}">',
-        f'    <action name="{action}" {attribute} />',
-        '  </keybind>',
-    ])
+for key, actions in bindings:
+    block.append(f'  <keybind key="{key}">')
+    for action, attribute in actions:
+        suffix = f" {attribute}" if attribute else ""
+        block.append(f'    <action name="{action}"{suffix} />')
+    block.append('  </keybind>')
 block.append(end)
 block_text = "\n".join(block) + "\n"
 
@@ -89,7 +111,7 @@ if path.exists():
     print(f"Backup: {backup}")
 
 path.write_text(content, encoding="utf-8")
-print(f"labwc-Tastenkombinationen eingetragen: {path}")
+print(f"labwc-Tastenkombinationen aktualisiert: {path}")
 PY
 
 labwc_pid="${LABWC_PID:-}"
@@ -108,5 +130,6 @@ echo
 echo "Verwendete Tastenkombinationen:"
 echo "  Super+Shift+F12: virtuellen Monitor erstellen"
 echo "  Super+Shift+F11: virtuellen Monitor fokussieren"
+echo "  Super+Shift+F8:  aktives Fenster immer im Vordergrund"
 echo "  Super+Shift+F9:  physischen Monitor $RETURN_OUTPUT fokussieren"
 echo "  Super+Shift+F10: virtuellen Monitor entfernen"
