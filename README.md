@@ -35,6 +35,7 @@ Benötigt werden:
 - eine Wayland-Sitzung mit einem verfügbaren virtuellen Monitor (im bisherigen Setup heißt dieser `NOOP-Waydroid`),
 - WayVNC,
 - websockify,
+- `wlr-randr` und `wtype` für die virtuelle Monitorsteuerung,
 - noVNC mit Dateien unter `/usr/share/novnc`,
 - Python 3.13 oder neuer,
 - [uv](https://docs.astral.sh/uv/),
@@ -56,39 +57,61 @@ Falls das Projekt bereits lokal vorhanden ist, genügt es, im Projektverzeichnis
 
 ## Start
 
-Die drei Dienste werden aktuell separat gestartet. Dafür drei Terminals auf dem Linux-Rechner verwenden.
-
-**Terminal 1 – WayVNC**
-
-Erfasst den virtuellen Monitor und stellt den VNC-Server lokal auf Port 5900 bereit:
+Für den automatisierten Start wird zusätzlich `wtype` benötigt:
 
 ```bash
-wayvnc -v -o NOOP-Waydroid 127.0.0.1 5900
+sudo apt install wtype
 ```
 
-Passe `NOOP-Waydroid` an, falls dein virtueller Monitor einen anderen Namen hat.
-
-**Terminal 2 – Websockify**
-
-Leitet die Browser-WebSocket-Verbindung zum lokalen VNC-Server weiter:
+Das Skript muss innerhalb der angemeldeten labwc-Sitzung gestartet werden:
 
 ```bash
-websockify --verbose 6080 127.0.0.1:5900
+./scripts/waydroid-web.sh start
 ```
 
-**Terminal 3 – Waydroid Web**
+Beim ersten Start ergänzt das Skript vier eigene Tastenkombinationen in
+`~/.config/labwc/rc.xml` und legt vorher eine Sicherung der Datei an:
 
-```bash
-uv run uvicorn main:app --host 0.0.0.0 --port 8000
-```
+| Tastenkombination | Aktion |
+| --- | --- |
+| Super + Shift + F12 | Virtuellen Monitor `NOOP-Waydroid` erstellen |
+| Super + Shift + F11 | Virtuellen Monitor fokussieren |
+| Super + Shift + F9 | Zurück zu `HDMI-A-1` wechseln |
+| Super + Shift + F10 | Virtuellen Monitor entfernen |
 
-Anschließend die Weboberfläche im Browser öffnen:
+Danach konfiguriert das Skript den virtuellen Monitor standardmäßig auf
+`1920 × 1080` bei `2560,0`, startet bei Bedarf den Waydroid-Container
+und die Waydroid-Sitzung, öffnet die Vollbildoberfläche und startet
+WayVNC, websockify und FastAPI.
+
+Der erste Start des Waydroid-Containers kann eine sudo-Abfrage auslösen.
+Die Weboberfläche ist anschließend unter folgender Adresse erreichbar:
 
 ```text
 http://<IP-DES-LINUX-RECHNERS>:8000
 ```
 
-Beispiel im lokalen Netzwerk: `http://192.168.178.41:8000`.
+Weitere Befehle:
+
+```bash
+./scripts/waydroid-web.sh status          # Status anzeigen
+./scripts/waydroid-web.sh stop            # Nur die Webdienste stoppen
+./scripts/waydroid-web.sh restart         # Vollständigen Start wiederholen
+./scripts/waydroid-web.sh start-services  # Nur die drei Webdienste starten
+```
+
+`stop` lässt Waydroid und den virtuellen Monitor absichtlich aktiv. Für die
+manuelle Fehlerdiagnose können die drei Webdienste weiterhin einzeln gestartet
+werden:
+
+```bash
+wayvnc -v -o NOOP-Waydroid 127.0.0.1 5900
+websockify --verbose 6080 127.0.0.1:5900
+uv run uvicorn main:app --host 0.0.0.0 --port 8000 --log-level debug
+```
+
+Optionale Variablen zum Anpassen der Monitorposition und -größe sind in
+`scripts/waydroid-web.sh` dokumentiert.
 
 ## labwc Touch Fix (optional, Raspberry Pi / LightDM)
 
@@ -143,7 +166,9 @@ Nur in einem vertrauenswürdigen Netzwerk verwenden. Die Ports nicht ungeschütz
 ```text
 Waydroid-Web/
 ├── scripts/
-│   └── build-labwc-touchfix.sh  # Baut und installiert labwc mit Touch-Fix
+│   ├── build-labwc-touchfix.sh          # Baut labwc mit Touch-Fix
+│   ├── configure-labwc-waydroid.sh      # Registriert Monitor-Tastenkombinationen
+│   └── waydroid-web.sh                  # Startet Waydroid und Webdienste
 ├── main.py                      # FastAPI-Server und virtuelles Touch-Gerät
 ├── pyproject.toml               # Python-Projekt und Abhängigkeiten
 ├── uv.lock                      # Gesperrte Abhängigkeitsversionen
