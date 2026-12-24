@@ -8,10 +8,12 @@ readonly CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/labwc"
 readonly CONFIG_FILE="$CONFIG_DIR/rc.xml"
 readonly BEGIN_MARKER="<!-- BEGIN Waydroid-Web managed keybinds -->"
 readonly END_MARKER="<!-- END Waydroid-Web managed keybinds -->"
+readonly VIRTUAL_OUTPUT="${WAYDROID_WEB_OUTPUT:-NOOP-Waydroid}"
+readonly RETURN_OUTPUT="${WAYDROID_WEB_RETURN_OUTPUT:-HDMI-A-1}"
 
 mkdir -p "$CONFIG_DIR"
 
-python3 - "$CONFIG_FILE" "$BEGIN_MARKER" "$END_MARKER" <<'PY'
+python3 - "$CONFIG_FILE" "$BEGIN_MARKER" "$END_MARKER" "$VIRTUAL_OUTPUT" "$RETURN_OUTPUT" <<'PY'
 from datetime import datetime
 from pathlib import Path
 import re
@@ -20,6 +22,7 @@ import sys
 
 path = Path(sys.argv[1])
 begin, end = sys.argv[2:4]
+virtual_output, return_output = sys.argv[4:6]
 
 if path.exists():
     content = path.read_text(encoding="utf-8")
@@ -38,10 +41,10 @@ if begin in content and end in content:
     raise SystemExit(0)
 
 bindings = [
-    ("W-S-F12", "VirtualOutputAdd", 'output_name="NOOP-Waydroid"'),
-    ("W-S-F11", "FocusOutput", 'output="NOOP-Waydroid"'),
-    ("W-S-F9", "FocusOutput", 'output="HDMI-A-1"'),
-    ("W-S-F10", "VirtualOutputRemove", 'output_name="NOOP-Waydroid"'),
+    ("W-S-F12", "VirtualOutputAdd", f'output_name="{virtual_output}"'),
+    ("W-S-F11", "FocusOutput", f'output="{virtual_output}"'),
+    ("W-S-F9", "FocusOutput", f'output="{return_output}"'),
+    ("W-S-F10", "VirtualOutputRemove", f'output_name="{virtual_output}"'),
 ]
 
 for key, _, _ in bindings:
@@ -105,5 +108,5 @@ echo
 echo "Verwendete Tastenkombinationen:"
 echo "  Super+Shift+F12: virtuellen Monitor erstellen"
 echo "  Super+Shift+F11: virtuellen Monitor fokussieren"
-echo "  Super+Shift+F9:  physischen Monitor HDMI-A-1 fokussieren"
+echo "  Super+Shift+F9:  physischen Monitor $RETURN_OUTPUT fokussieren"
 echo "  Super+Shift+F10: virtuellen Monitor entfernen"
